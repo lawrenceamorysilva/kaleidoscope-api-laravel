@@ -29,7 +29,14 @@ class NetoProductController extends Controller
             }
 
             $product = $query
-                ->when($dropship === 'Yes' || $dropship === 'No', fn($q) => $q->where('dropship', $dropship))
+                ->where('approved', 1)
+                ->when($retailer, function ($q) {
+                    $q->where('dropship', 'Yes');
+                }, function ($q) use ($dropship) {
+                    if ($dropship === 'Yes' || $dropship === 'No') {
+                        $q->where('dropship', $dropship);
+                    }
+                })
                 ->where('sku', $sku)
                 ->first();
 
@@ -79,9 +86,13 @@ class NetoProductController extends Controller
                 ]);
             }
 
-            if ($dropship === 'Yes' || $dropship === 'No') {
+            if ($retailer) {
+                $query->where('dropship', 'Yes');
+            } elseif ($dropship === 'Yes' || $dropship === 'No') {
                 $query->where('dropship', $dropship);
             }
+
+            $query->where('approved', 1);
 
             // ✅ Decode images if present in results
             return $query->get()->map(function ($row) {
