@@ -70,7 +70,8 @@ class SyncNetoProducts extends Command
                 ],
                 'json' => [
                     'Filter' => [
-                        'Approved' => true,
+                        //'Approved' => true,
+                        //'SKU' => 'GP56785',
                         'IsActive' => true,
                         'Visible' => true,
                         'OutputSelector' => [
@@ -80,7 +81,7 @@ class SyncNetoProducts extends Command
                             "ShippingLength", "ShippingWidth", "ShippingHeight",
                             "Images", "ImagesURL"
                         ],
-                        'Limit' => 3000,
+                        'Limit' => 7500,
                     ]
                 ]
             ]);
@@ -99,11 +100,27 @@ class SyncNetoProducts extends Command
             $sku = $item['SKU'] ?? 'UNKNOWN SKU';
 
             if (!$approved) {
-                $totalSkipped++;
-                if (!$reducedLog) {
-                    $this->line("⏭️ Skipped (Not approved or not dropship): $sku");
-                    \Log::channel('neto')->info("⏭️ Skipped (Not approved or not dropship): $sku");
+                // Update approval status for existing products only.
+                $existing = \App\Models\NetoProduct::where('sku', $sku)->first();
+
+                if ($existing && (bool) $existing->approved !== $approved) {
+                    $existing->update([
+                        'approved' => $approved,
+                    ]);
+
+                    $totalUpdated++;
+
+                    $this->warn("Updated approval status: $sku (Approved: No)");
+                    \Log::channel('neto')->info("Updated approval status: $sku (Approved: No)");
                 }
+
+                $totalSkipped++;
+
+                if (!$reducedLog) {
+                    $this->line("⏭️ Skipped (Not approved): $sku");
+                    \Log::channel('neto')->info("⏭️ Skipped (Not approved): $sku");
+                }
+
                 continue;
             }
 
@@ -157,7 +174,12 @@ class SyncNetoProducts extends Command
                 foreach ($data as $key => $newValue) {
                     $oldValue = $currentData[$key] ?? null;
 
-                    if (is_numeric($oldValue) && is_numeric($newValue)) {
+                    if ($key === 'images') {
+                        if ($this->normaliseJson($oldValue) !== $this->normaliseJson($newValue)) {
+                            $hasDiff = true;
+                            $diffs[$key] = ['old' => $oldValue, 'new' => $newValue];
+                        }
+                    } elseif (is_numeric($oldValue) && is_numeric($newValue)) {
                         if (floatval($oldValue) !== floatval($newValue)) {
                             $hasDiff = true;
                             $diffs[$key] = ['old' => $oldValue, 'new' => $newValue];
@@ -247,6 +269,28 @@ class SyncNetoProducts extends Command
         Cache::forget('neto_products_all');
 
         return Command::SUCCESS;
+    }
+
+
+    private function normaliseJson($value)
+    {
+        $decoded = is_string($value)
+            ? json_decode($value, true)
+            : $value;
+
+        if (!is_array($decoded)) {
+            return $decoded;
+        }
+
+        foreach ($decoded as $key => $item) {
+            $decoded[$key] = $this->normaliseJson($item);
+        }
+
+        if (!array_is_list($decoded)) {
+            ksort($decoded);
+        }
+
+        return $decoded;
     }
 
 
