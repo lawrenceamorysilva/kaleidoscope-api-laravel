@@ -169,27 +169,39 @@ class NetoProductController extends Controller
         if ($needsRefresh) {
             \Log::warning('♻️ neto_products_cache is missing or stale. Rebuilding from DB...');
 
-            $allProducts = NetoProduct::query()
-                ->where('is_active', true)
-                ->get([
-                    'sku', 'name', 'dropship_price', 'shipping_weight',
-                    'qty', 'qty_buffer', 'dropship'
-                ])
-                ->mapWithKeys(function ($p) {
-                    return [$p->sku => [
-                        'name' => $p->name,
-                        'dropship_price' => $p->dropship_price,
-                        'shipping_weight' => $p->shipping_weight,
-                        'qty_available' => $p->qty - $p->qty_buffer,
-                        'dropship' => $p->dropship,
-                    ]];
-                })
-                ->toArray();
+            try {
+                $allProducts = NetoProduct::query()
+                    ->where('is_active', true)
+                    ->get([
+                        'sku', 'name', 'dropship_price', 'shipping_weight',
+                        'qty', 'qty_buffer', 'dropship'
+                    ])
+                    ->mapWithKeys(function ($p) {
+                        return [$p->sku => [
+                            'name' => $p->name,
+                            'dropship_price' => $p->dropship_price,
+                            'shipping_weight' => $p->shipping_weight,
+                            'qty_available' => $p->qty - $p->qty_buffer,
+                            'dropship' => $p->dropship,
+                        ]];
+                    })
+                    ->toArray();
 
-            Cache::put('neto_products_cache', $allProducts, now()->addHours(6));
+                Cache::put('neto_products_cache', $allProducts, now()->addHours(6));
 
-            \Log::info('✅ neto_products_cache rebuilt. Count: ' . count($allProducts));
-            \Log::info('🧪 Sample SKUs: ' . implode(', ', array_slice(array_keys($allProducts), 0, 5)));
+                \Log::info('✅ neto_products_cache rebuilt. Count: ' . count($allProducts));
+                \Log::info('🧪 Sample SKUs: ' . implode(', ', array_slice(array_keys($allProducts), 0, 5)));
+
+            } catch (\Throwable $e) {
+                \Log::error('❌ lookupSkus cache rebuild failed', [
+                    'message' => $e->getMessage(),
+                    'file' => $e->getFile(),
+                    'line' => $e->getLine(),
+                    'trace' => $e->getTraceAsString(),
+                ]);
+
+                throw $e;
+            }
         }
 
         // ✅ Continue SKU lookup using cache
