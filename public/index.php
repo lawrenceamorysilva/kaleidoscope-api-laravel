@@ -5,8 +5,11 @@ file_put_contents(
     date('Y-m-d H:i:s')
     . ' | METHOD: ' . ($_SERVER['REQUEST_METHOD'] ?? 'MISSING')
     . ' | URI: ' . ($_SERVER['REQUEST_URI'] ?? 'MISSING')
-    . ' | QUERY: ' . ($_SERVER['QUERY_STRING'] ?? 'NONE')
-    . ' | OVERRIDE: ' . ($_SERVER['HTTP_X_HTTP_METHOD_OVERRIDE'] ?? 'NONE')
+    . ' | SCRIPT: ' . ($_SERVER['SCRIPT_NAME'] ?? 'MISSING')
+    . ' | REDIRECT_STATUS: ' . ($_SERVER['REDIRECT_STATUS'] ?? 'NONE')
+    . ' | USER_AGENT: ' . ($_SERVER['HTTP_USER_AGENT'] ?? 'NONE')
+    . ' | REFERER: ' . ($_SERVER['HTTP_REFERER'] ?? 'NONE')
+    . ' | CONTENT_LENGTH: ' . ($_SERVER['CONTENT_LENGTH'] ?? 'NONE')
     . PHP_EOL,
     FILE_APPEND
 );
