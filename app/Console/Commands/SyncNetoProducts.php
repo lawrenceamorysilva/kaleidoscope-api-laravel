@@ -445,28 +445,54 @@ class SyncNetoProducts extends Command
                 \Log::channel('neto')->info($line);
             }
 
+            // Save product processing results before rebuilding the cache.
+            $syncRun->update([
+                'items_received' => $totalReceived,
+                'inserted' => $totalInserted,
+                'updated' => $totalUpdated,
+                'unchanged' => $totalUnchanged,
+                'skipped' => $totalSkipped,
+                'failed' => $totalFailed,
+            ]);
+
             // Refresh cache
             \Log::channel('neto')->info("Rebuilding neto_products_cache...");
 
-            Cache::forget('neto_products_cache');
+            // Build cache using lightweight database queries in chunks.
+            $allProducts = [];
 
-            $allProducts = \App\Models\NetoProduct::all()->mapWithKeys(function ($product) {
-                $sku = strtoupper($product->sku);
+            \Illuminate\Support\Facades\DB::table('neto_products')
+                ->select([
+                    'sku',
+                    'name',
+                    'dropship_price',
+                    'shipping_weight',
+                    'qty',
+                    'qty_buffer',
+                    'updated_at',
+                ])
+                ->orderBy('id')
+                ->chunk(500, function ($products) use (&$allProducts) {
 
-                return [
-                    $sku => [
-                        'sku' => $sku,
-                        'name' => $product->name,
-                        'dropship_price' => number_format($product->dropship_price ?? 0, 2, '.', ''),
-                        'shipping_weight' => $product->shipping_weight,
-                        'qty_available' => ($product->qty ?? 0) - ($product->qty_buffer ?? 0),
-                        'qty_buffer' => $product->qty_buffer,
-                        'updated_at' => $product->updated_at
-                            ? $product->updated_at->toDateTimeString()
-                            : null,
-                    ],
-                ];
-            })->toArray();
+                    foreach ($products as $product) {
+                        $sku = strtoupper($product->sku);
+
+                        $allProducts[$sku] = [
+                            'sku' => $sku,
+                            'name' => $product->name,
+                            'dropship_price' => number_format(
+                                $product->dropship_price ?? 0,
+                                2,
+                                '.',
+                                ''
+                            ),
+                            'shipping_weight' => $product->shipping_weight,
+                            'qty_available' => ($product->qty ?? 0) - ($product->qty_buffer ?? 0),
+                            'qty_buffer' => $product->qty_buffer,
+                            'updated_at' => $product->updated_at,
+                        ];
+                    }
+                });
 
             // Store with timestamp
             $payload = [
@@ -475,14 +501,19 @@ class SyncNetoProducts extends Command
             ];
 
             Cache::put('neto_products_cache', $payload, now()->addHours(6));
-            Cache::put('neto_products_last_refreshed_at', now(), now()->addHours(6));
 
-            \Log::channel('neto')->info(
-                "✅ neto_products_cache refreshed. Total SKUs: " . count($allProducts)
+            Cache::put(
+                'neto_products_last_refreshed_at',
+                now(),
+                now()->addHours(6)
             );
 
             \Log::channel('neto')->info(
-                "🕒 Last refreshed at: " . $payload['last_refreshed_at']
+                "neto_products_cache refreshed. Total SKUs: " . count($allProducts)
+            );
+
+            \Log::channel('neto')->info(
+                "Last refreshed at: " . $payload['last_refreshed_at']
             );
 
             \Log::channel('neto')->info(
