@@ -1,7 +1,13 @@
 <?php
 
-error_log('REQUEST METHOD: ' . ($_SERVER['REQUEST_METHOD'] ?? 'MISSING'));
-error_log('HTTP METHOD OVERRIDE: ' . ($_SERVER['HTTP_X_HTTP_METHOD_OVERRIDE'] ?? 'NONE'));
+file_put_contents(
+    __DIR__ . '/../storage/logs/request-method-debug.log',
+    date('Y-m-d H:i:s')
+    . ' | METHOD: ' . ($_SERVER['REQUEST_METHOD'] ?? 'MISSING')
+    . ' | OVERRIDE: ' . ($_SERVER['HTTP_X_HTTP_METHOD_OVERRIDE'] ?? 'NONE')
+    . PHP_EOL,
+    FILE_APPEND
+);
 
 // -----------------------------
 // Fix for FastCGI / cgi-fcgi Authorization header
