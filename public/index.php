@@ -1,19 +1,5 @@
 <?php
 
-file_put_contents(
-    __DIR__ . '/../storage/logs/request-method-debug.log',
-    date('Y-m-d H:i:s')
-    . ' | METHOD: ' . ($_SERVER['REQUEST_METHOD'] ?? 'MISSING')
-    . ' | URI: ' . ($_SERVER['REQUEST_URI'] ?? 'MISSING')
-    . ' | SCRIPT: ' . ($_SERVER['SCRIPT_NAME'] ?? 'MISSING')
-    . ' | REDIRECT_STATUS: ' . ($_SERVER['REDIRECT_STATUS'] ?? 'NONE')
-    . ' | USER_AGENT: ' . ($_SERVER['HTTP_USER_AGENT'] ?? 'NONE')
-    . ' | REFERER: ' . ($_SERVER['HTTP_REFERER'] ?? 'NONE')
-    . ' | CONTENT_LENGTH: ' . ($_SERVER['CONTENT_LENGTH'] ?? 'NONE')
-    . PHP_EOL,
-    FILE_APPEND
-);
-
 // -----------------------------
 // Fix for FastCGI / cgi-fcgi Authorization header
 // -----------------------------
