@@ -4,6 +4,8 @@ file_put_contents(
     __DIR__ . '/../storage/logs/request-method-debug.log',
     date('Y-m-d H:i:s')
     . ' | METHOD: ' . ($_SERVER['REQUEST_METHOD'] ?? 'MISSING')
+    . ' | URI: ' . ($_SERVER['REQUEST_URI'] ?? 'MISSING')
+    . ' | QUERY: ' . ($_SERVER['QUERY_STRING'] ?? 'NONE')
     . ' | OVERRIDE: ' . ($_SERVER['HTTP_X_HTTP_METHOD_OVERRIDE'] ?? 'NONE')
     . PHP_EOL,
     FILE_APPEND
