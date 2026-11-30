@@ -147,7 +147,8 @@ class NetoProductController extends Controller
     }
 
 
-    //used by retailer portal
+
+// Used by retailer portal
     public function lookupSkus(Request $request)
     {
         $validated = $request->validate([
@@ -156,59 +157,88 @@ class NetoProductController extends Controller
             'items.*.qty' => 'nullable|integer|min:1'
         ]);
 
-        $skus = collect($validated['items'])->pluck('sku')->map(fn($s) => trim($s))->unique()->all();
+        // Load the existing cache structure.
+        $cacheData = Cache::get('neto_products_cache', []);
 
-        // ✅ Load cache (flat array, not a Collection)
-        $allProducts = cache('neto_products_cache', []);
+        // Extract the products from the nested cache payload.
+        $allProducts = $cacheData['products'] ?? [];
 
-        // ✅ Detect stale cache based on missing fields
-        $needsRefresh = empty($allProducts) || collect($allProducts)->contains(function ($p) {
-                return !isset($p['dropship']);
+        // Detect missing or outdated cache.
+        $needsRefresh = empty($allProducts) ||
+            collect($allProducts)->contains(function ($p) {
+                return !isset($p['qty_available']) ||
+                    !array_key_exists('dropship', $p);
             });
 
         if ($needsRefresh) {
-            \Log::warning('♻️ neto_products_cache is missing or stale. Rebuilding from DB...');
+            \Log::warning(
+                'neto_products_cache is missing or stale. Rebuilding from DB...'
+            );
 
-            try {
-                $allProducts = NetoProduct::query()
-                    ->where('is_active', true)
-                    ->get([
-                        'sku', 'name', 'dropship_price', 'shipping_weight',
-                        'qty', 'qty_buffer', 'dropship'
-                    ])
-                    ->mapWithKeys(function ($p) {
-                        return [$p->sku => [
-                            'name' => $p->name,
-                            'dropship_price' => $p->dropship_price,
-                            'shipping_weight' => $p->shipping_weight,
-                            'qty_available' => $p->qty - $p->qty_buffer,
-                            'dropship' => $p->dropship,
-                        ]];
-                    })
-                    ->toArray();
+            $allProducts = NetoProduct::query()
+                ->where('is_active', true)
+                ->get([
+                    'sku',
+                    'name',
+                    'dropship_price',
+                    'shipping_weight',
+                    'qty',
+                    'qty_buffer',
+                    'dropship'
+                ])
+                ->mapWithKeys(function ($p) {
+                    $sku = strtoupper(trim($p->sku));
 
-                Cache::put('neto_products_cache', $allProducts, now()->addHours(6));
+                    return [$sku => [
+                        'sku' => $sku,
+                        'name' => $p->name,
+                        'dropship_price' => number_format(
+                            $p->dropship_price ?? 0,
+                            2,
+                            '.',
+                            ''
+                        ),
+                        'shipping_weight' => $p->shipping_weight,
+                        'qty_available' => ($p->qty ?? 0) - ($p->qty_buffer ?? 0),
+                        'qty_buffer' => $p->qty_buffer,
+                        'dropship' => $p->dropship,
+                    ]];
+                })
+                ->toArray();
 
-                \Log::info('✅ neto_products_cache rebuilt. Count: ' . count($allProducts));
-                \Log::info('🧪 Sample SKUs: ' . implode(', ', array_slice(array_keys($allProducts), 0, 5)));
+            // Preserve the same nested cache structure used by SyncNetoProducts.
+            $payload = [
+                'last_refreshed_at' => now()->toDateTimeString(),
+                'products' => $allProducts,
+            ];
 
-            } catch (\Throwable $e) {
-                \Log::error('❌ lookupSkus cache rebuild failed', [
-                    'message' => $e->getMessage(),
-                    'file' => $e->getFile(),
-                    'line' => $e->getLine(),
-                    'trace' => $e->getTraceAsString(),
-                ]);
+            Cache::put(
+                'neto_products_cache',
+                $payload,
+                now()->addHours(6)
+            );
 
-                throw $e;
-            }
+            Cache::put(
+                'neto_products_last_refreshed_at',
+                now(),
+                now()->addHours(6)
+            );
+
+            \Log::info(
+                'neto_products_cache rebuilt. Count: ' . count($allProducts)
+            );
+
+            \Log::info(
+                'Sample SKUs: ' .
+                implode(', ', array_slice(array_keys($allProducts), 0, 5))
+            );
         }
 
-        // ✅ Continue SKU lookup using cache
+        // Continue SKU lookup using cache.
         $results = [];
 
         foreach ($validated['items'] as $item) {
-            $sku = trim($item['sku']);
+            $sku = strtoupper(trim($item['sku']));
             $qty = $item['qty'] ?? 1;
 
             $product = $allProducts[$sku] ?? null;
@@ -218,6 +248,7 @@ class NetoProductController extends Controller
                     'sku' => $sku,
                     'error' => 'Cannot find SKU, please check and try again'
                 ];
+
                 continue;
             }
 
@@ -238,6 +269,7 @@ class NetoProductController extends Controller
 
         return response()->json($results);
     }
+
 
 
 
