@@ -51,6 +51,12 @@ class SyncNetoProducts extends Command
         $syncRun = \App\Models\NetoSyncRun::create([
             'started_at' => $startTime,
             'status' => 'running',
+            'dso_items_received' => 0,
+            'dso_inserted' => 0,
+            'dso_updated' => 0,
+            'dso_unchanged' => 0,
+            'dso_skipped' => 0,
+            'dso_failed' => 0,
         ]);
 
         $this->info("Started syncing at: " . $startTime->format('Y-m-d H:i:s'));
@@ -70,6 +76,13 @@ class SyncNetoProducts extends Command
         $totalFailed = 0;
         $totalReceived = 0;
         $totalAuditFailed = 0;
+        // Approved dropship-only counters.
+        $totalDsoInserted = 0;
+        $totalDsoUpdated = 0;
+        $totalDsoUnchanged = 0;
+        $totalDsoSkipped = 0;
+        $totalDsoFailed = 0;
+        $totalDsoReceived = 0;
 
         try {
             $outputSelector = [
@@ -211,6 +224,12 @@ class SyncNetoProducts extends Command
                 'items_received' => $totalReceived,
                 'failed' => $totalFailed,
                 'error_message' => $e->getMessage(),
+                'dso_items_received' => $totalDsoReceived,
+                'dso_inserted' => $totalDsoInserted,
+                'dso_updated' => $totalDsoUpdated,
+                'dso_unchanged' => $totalDsoUnchanged,
+                'dso_skipped' => $totalDsoSkipped,
+                'dso_failed' => $totalDsoFailed,
             ]);
 
             \Log::channel('neto')->error(
@@ -260,6 +279,13 @@ class SyncNetoProducts extends Command
                     ? 'Yes'
                     : 'No';
 
+                // Count only approved dropship products.
+                $isDso = $approved && $dropship === 'Yes';
+
+                if ($isDso) {
+                    $totalDsoReceived++;
+                }
+
                 $data = [
                     'neto_id' => $item['ID'],
                     'name' => $item['Misc41'],
@@ -293,6 +319,10 @@ class SyncNetoProducts extends Command
                     );
 
                     $totalInserted++;
+
+                    if ($isDso) {
+                        $totalDsoInserted++;
+                    }
 
                     $this->info("Inserted: $sku");
                     \Log::channel('neto')->info("Inserted: $sku");
@@ -343,6 +373,10 @@ class SyncNetoProducts extends Command
                         $existing->update($data);
 
                         $totalUpdated++;
+
+                        if ($isDso) {
+                            $totalDsoUpdated++;
+                        }
 
                         $this->warn("Updated: $sku");
                         \Log::channel('neto')->warning("Updated: $sku");
@@ -415,6 +449,10 @@ class SyncNetoProducts extends Command
                     } else {
                         $totalUnchanged++;
 
+                        if ($isDso) {
+                            $totalDsoUnchanged++;
+                        }
+
                         if (!$reducedLog) {
                             $this->line("No changes (duplicate): $sku");
                             \Log::channel('neto')->info("No changes (duplicate): $sku");
@@ -435,6 +473,12 @@ class SyncNetoProducts extends Command
                 "-- Skipped: $totalSkipped",
                 "-- Failed: $totalFailed",
                 "-- Audit Failures: $totalAuditFailed",
+                "-- DSO Items Received: $totalDsoReceived",
+                "-- DSO Inserted: $totalDsoInserted",
+                "-- DSO Updated: $totalDsoUpdated",
+                "-- DSO Unchanged: $totalDsoUnchanged",
+                "-- DSO Skipped: $totalDsoSkipped",
+                "-- DSO Failed: $totalDsoFailed",
                 "-- Started: " . $startTime->format('Y-m-d H:i:s'),
                 "-- Ended:   " . $endTime->format('Y-m-d H:i:s'),
                 "--------------------------------------"
@@ -453,6 +497,12 @@ class SyncNetoProducts extends Command
                 'unchanged' => $totalUnchanged,
                 'skipped' => $totalSkipped,
                 'failed' => $totalFailed,
+                'dso_items_received' => $totalDsoReceived,
+                'dso_inserted' => $totalDsoInserted,
+                'dso_updated' => $totalDsoUpdated,
+                'dso_unchanged' => $totalDsoUnchanged,
+                'dso_skipped' => $totalDsoSkipped,
+                'dso_failed' => $totalDsoFailed,
             ]);
 
             // Refresh cache
@@ -532,6 +582,12 @@ class SyncNetoProducts extends Command
                 'unchanged' => $totalUnchanged,
                 'skipped' => $totalSkipped,
                 'failed' => $totalFailed,
+                'dso_items_received' => $totalDsoReceived,
+                'dso_inserted' => $totalDsoInserted,
+                'dso_updated' => $totalDsoUpdated,
+                'dso_unchanged' => $totalDsoUnchanged,
+                'dso_skipped' => $totalDsoSkipped,
+                'dso_failed' => $totalDsoFailed,
             ]);
 
             return Command::SUCCESS;
@@ -549,6 +605,12 @@ class SyncNetoProducts extends Command
                 'skipped' => $totalSkipped,
                 'failed' => $totalFailed,
                 'error_message' => $e->getMessage(),
+                'dso_items_received' => $totalDsoReceived,
+                'dso_inserted' => $totalDsoInserted,
+                'dso_updated' => $totalDsoUpdated,
+                'dso_unchanged' => $totalDsoUnchanged,
+                'dso_skipped' => $totalDsoSkipped,
+                'dso_failed' => $totalDsoFailed,
             ]);
 
             \Log::channel('neto')->error(

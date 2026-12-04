@@ -19,6 +19,12 @@ class NetoSyncRun extends Model
         'unchanged',
         'skipped',
         'failed',
+        'dso_items_received',
+        'dso_inserted',
+        'dso_updated',
+        'dso_unchanged',
+        'dso_skipped',
+        'dso_failed',
         'error_message',
     ];
 
@@ -31,6 +37,12 @@ class NetoSyncRun extends Model
         'unchanged' => 'integer',
         'skipped' => 'integer',
         'failed' => 'integer',
+        'dso_items_received' => 'integer',
+        'dso_inserted' => 'integer',
+        'dso_updated' => 'integer',
+        'dso_unchanged' => 'integer',
+        'dso_skipped' => 'integer',
+        'dso_failed' => 'integer',
     ];
 
     public function audits()

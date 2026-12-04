@@ -7,6 +7,7 @@ use App\Http\Controllers\ShippingController;
 use App\Http\Controllers\NetoProductController;
 use App\Http\Controllers\DropshipOrderController;
 use App\Http\Controllers\Admin\GeneralSettingsController;
+use App\Http\Controllers\Admin\NetoProductAuditController;
 
 /*
 |--------------------------------------------------------------------------
@@ -89,4 +90,12 @@ Route::middleware(['verify.user.token'])->prefix('admin')->group(function () {
     Route::put('/general-settings/settings', [GeneralSettingsController::class, 'updateSettings']);
     Route::get('/general-settings/content/{key}', [GeneralSettingsController::class, 'showContent']);
     Route::put('/general-settings/content/{key}', [GeneralSettingsController::class, 'updateContent']);
+
+
+    // Neto Product Audit Dashboard
+    Route::get('/neto-audit/summary', [NetoProductAuditController::class, 'summary']);
+    Route::get('/neto-audit/sync-runs', [NetoProductAuditController::class, 'syncRuns']);
+    Route::get('/neto-audit/sync-runs/{runId}/audits', [NetoProductAuditController::class, 'runAudits']);
+    Route::get('/neto-audit/products/{sku}/audits', [NetoProductAuditController::class, 'productAudits']);
+
 });

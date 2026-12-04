@@ -9,39 +9,6 @@ use Illuminate\Support\Facades\Cache;
 
 class GeneralSettingsController extends Controller
 {
-    /**
-     * Load all general settings data in one go
-     */
-    /*public function index()
-    {
-        // 🔹 Fetch portal constants
-        $settings = DB::table('portal_settings')->pluck('value', 'key');
-
-        // 🔹 Fetch portal_contents rows for terms and faq
-        $contents = Cache::remember('portal_contents_all', now()->addHours(6), function () {
-            return DB::table('portal_contents')
-                ->whereIn('key', ['terms-and-conditions', 'faq'])
-                ->get()
-                ->keyBy('key'); // access by key
-        });
-
-        // 🔹 Map Terms safely
-        $terms = $contents->has('terms-and-conditions')
-            ? $contents['terms-and-conditions']->content
-            : null;
-
-        // 🔹 Map FAQ safely and decode JSON
-        $faq = $contents->has('faq')
-            ? json_decode($contents['faq']->content, true)
-            : null;
-
-        // 🔹 Return unified payload
-        return response()->json([
-            'settings' => $settings,
-            'terms'    => $terms,
-            'faq'      => $faq,
-        ]);
-    }*/
 
     public function index()
     {
