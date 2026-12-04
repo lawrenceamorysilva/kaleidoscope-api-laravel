@@ -123,6 +123,10 @@ class NetoProductAuditController extends Controller
                 'sku',
                 'name',
                 'brand',
+                'qty',
+                'stock_status',
+                'dropship_price',
+                'qty_buffer',
             ]);
 
         if (!$product) {
